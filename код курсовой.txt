@@ -1,0 +1,89 @@
+#include <iostream>
+#include <iomanip>
+#include <string>
+#include <regex>
+using namespace std;
+ 
+struct Company {
+    long double shares, price, profit, equity, dividends;
+};
+ 
+struct Metrics {
+    long double cap, eps, dps, bvps, yield;
+    long double pe = 0, payout = 0, pb = 0;
+};
+ 
+bool readValue(const string& label, long double& value,
+               long double minimum, bool integer = false) {
+    const regex count("[0-9]{1,12}");
+    const regex money("-?[0-9]{1,12}([.,][0-9]{1,2})?");
+    string line;
+    while (true) {
+        cout << label << ": ";
+        if (!getline(cin, line)) return false;
+        if (regex_match(line, integer ? count : money)) {
+            size_t pos = line.find(',');
+            if (pos != string::npos) line[pos] = '.';
+            long double number = stold(line);
+            if (number >= minimum) {
+                value = number;
+                return true;
+            }
+        }
+        cout << "Ошибка. Повторите ввод.\n";
+    }
+}
+
+Metrics calculate(const Company& c) {
+    Metrics m;
+    m.cap = c.price * c.shares;
+    m.eps = c.profit / c.shares;
+    m.dps = c.dividends / c.shares;
+    m.bvps = c.equity / c.shares;
+    m.yield = 100 * m.dps / c.price;
+ 
+    if (c.profit > 0) {
+        m.pe = m.cap / c.profit;
+        m.payout = 100 * c.dividends / c.profit;
+    }
+    if (c.equity > 0)
+        m.pb = m.cap / c.equity;
+    return m;
+}
+ 
+void show(const Company& c, const Metrics& m) {
+    cout << fixed << setprecision(2);
+    cout << "\nКапитализация: " << m.cap << " руб.\n";
+    cout << "Прибыль на акцию (EPS): " << m.eps << " руб.\n";
+    cout << "Дивиденд на акцию (DPS): " << m.dps << " руб.\n";
+    cout << "Балансовая стоимость акции: " << m.bvps << " руб.\n";
+    cout << "Дивидендная доходность: " << m.yield << " %\n";
+    if (c.profit > 0) {
+        cout << "P/E: " << m.pe << '\n';
+        cout << "Доля прибыли на дивиденды: " << m.payout << " %\n";
+    } else {
+        cout << "P/E и доля выплат не рассчитаны.\n";
+        cout << "Прибыль должна быть положительной.\n";
+    }
+    if (c.equity > 0)
+        cout << "P/B: " << m.pb << '\n';
+    else
+        cout << "P/B не рассчитан. Капитал равен нулю или ниже.\n";
+}
+
+int main() {
+    Company c;
+    const long double lower = -999999999999.99L;
+    cout << "Денежные суммы вводите в рублях.\n";
+    if (!readValue("Число акций (шт.)", c.shares, 1, true) ||
+        !readValue("Цена акции (> 0)", c.price, 0.01L) ||
+        !readValue("Чистая прибыль за год", c.profit, lower) ||
+        !readValue("Собственный капитал", c.equity, lower) ||
+        !readValue("Дивиденды за год (>= 0)", c.dividends, 0)) {
+        cout << "\nВвод прерван.\n";
+        return 1;
+    }
+    Metrics result = calculate(c);
+    show(c, result);
+    return 0;
+}
